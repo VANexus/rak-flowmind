@@ -2,7 +2,7 @@
 
 > 🚀 **功能迭代期（2026-09-10，用户裁决解冻）**：本仓库核心是 GPU 视频本地化，
 > 当前围绕本主线快速功能迭代（含 AIGC 增值能力）；破坏性重构与对外契约
-> 变更仍需用户确认。生态定位见 `../.rak-docs/ECOSYSTEM.md`。
+> 变更仍需用户确认。生态定位见 `../rak-docs/ECOSYSTEM.md`。
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -35,7 +35,7 @@ python scripts/ocr_sidecar_dev.py --status                # 本机 OCR 侧车（
 
 **Python 3.12**（conda env `flowmind`）。**依赖真源 = `environment.yml`**；
 `pyproject.toml` 只保留包元数据 / entry points / ruff 配置。
-**不用 Makefile / pytest**（tests/ 已删除，验证靠 demo + 真实 invoke）；**Docker 只有一处**：
+**不用 Makefile**；pytest 用例在 `tests/`，验证同时跑 pytest + demo + 真实 invoke；**Docker 只有一处**：
 `deploy/ocr-sidecar/`（本机 OCR 侧车容器，cross-dashboard ADR-100 的第三层）——它与本服务**互不依赖**：
 容器没起时主服务照常启动，消费方如实记 `not_run`。起停看：`python scripts/ocr_sidecar_dev.py`
 （`--status` / `--down`；**不带** `PYTHONPATH=src`——它只编排 docker，不 import `flowmind`）。
@@ -228,12 +228,12 @@ conda run -n flowmind mcp-base-gpu          # 前台起单端口服务
 # REST 探活：curl http://127.0.0.1:8002/api/v1/health
 ```
 
-## MCP 联邦网关（go-kernel）
+## MCP 联邦网关（rak-microservices/services/mcp-federation）
 
-仓库**旁挂**的 `go-kernel/`（独立 git 仓库 VANexus/go-kernel，需单独 clone；本仓不随附）
-是 Go 编写的 **MCP 联邦网关**：
+网关位于 `platform/rak-microservices/services/mcp-federation`（运行 Service 名 `go-kernel:8090`），
+是 Go 编写的 **MCP 联邦网关**，独立部署；契约以 `rak-microservices/docs/protocols/current.md` 为准：
 
-- **端口约定**：Python 功能包 :8002 = 网关后端；Go 网关 :8080 = 对外唯一
+- **端口约定**：Python 功能包 :8002 = 网关后端；Go 网关 :8090 = 对外唯一
   入口（`/mcp`、`/api/v1/tasks` 透传、`/api/v1/federation/*`、`/metrics`、
   `/api/health`）。
 - **关系**：网关把本仓库 7 个 `localize_*` 工具以
@@ -244,6 +244,6 @@ conda run -n flowmind mcp-base-gpu          # 前台起单端口服务
   + PG（`federation_backends`）双通道自注册；30s 心跳、90s 无心跳标
   offline（stale，工具保留）、熔断连续失败 3 次拒路由；默认关。
 - **铁律**：注册/心跳/注销 payload 与 PG 表结构改动必须双侧同步
-  （`src/flowmind/federation/` ↔ `go-kernel/internal/{mqttclient,federation,pgstore}`）；
+  （`src/flowmind/federation/` ↔ `rak-microservices/services/mcp-federation/`）；
   工具结果 structuredContent 顶层必须是 object（Python mcp pydantic 约束）。
-  完整契约与部署见 `go-kernel/README.md` 与 `go-kernel/deploy/README.md`。
+  完整契约与部署见 `rak-microservices/docs/protocols/current.md`。
