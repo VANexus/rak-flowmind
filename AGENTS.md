@@ -13,7 +13,7 @@
 > 取代 2026-09-07 维护冻结裁决与 ECO-ADR-0024 §5。解冻后仍受两条约束：
 > ① 重构期对外契约冻结（消费方 go-kernel / cross-dashboard 零改动）；
 > ② 按 ADR-0029 阶段推进，生产切换单独批准。生态定位见
-> [../.rak-docs/ECOSYSTEM.md](../.rak-docs/ECOSYSTEM.md)。
+> [../rak-docs/ECOSYSTEM.md](../rak-docs/ECOSYSTEM.md)。
 
 > 给**使用 Claude Code（或类似 AI 编程助手）参与本仓库开发**的协作者看。
 > 这份文档假设你熟悉 Claude Code 但不熟悉本项目代码结构。
@@ -36,7 +36,7 @@ done                                              # 跑 22 个 demo 冒烟
 > **定位**（2026-09 收敛后）：`mcp-base-gpu` = MCP over HTTP SaaS 服务端，
 > 单端口 8002 双通道（`/mcp` 轻技能 + `/api/v1/tasks` 长任务）。缺省加载三族共 20 个工具
 > —— **localize 族 7 个**（视频本地化 GPU 流水线）+ **dsp 族 8 个**（抖音成片，算力全下沉云厂商）。
-> **无单测 / 无 Makefile / 无 pytest**——验证靠 `examples/*_demo.py` 冒烟 + 真实调用。
+> **无 Makefile；pytest 用例在 `tests/`，另用 `examples/*_demo.py` 冒烟 + 真实调用。**
 > **Docker 只有一处**：`deploy/ocr-sidecar/`（本机 OCR 侧车容器，**可选层、不挡启动**，cross-dashboard
 > ADR-100）；起停看：`python scripts/ocr_sidecar_dev.py`（`--status` / `--down`）。
 > GPU（P104-100，Pascal 6.1）与基础设施约定见 `CLAUDE.md`「本地模型」「架构」段。
@@ -187,14 +187,14 @@ curl http://127.0.0.1:8002/api/v1/manifest          # 技能清单（缺省 15 �
 # MCP 探针：python + mcp 库 streamablehttp_client → list_tools 应恰好 7 个 localize_*（缺省全族则 15 个）
 ```
 
-## MCP 联邦网关（go-kernel）
+## MCP 联邦网关（rak-microservices/services/mcp-federation）
 
-仓库**旁挂**的 `go-kernel/`（独立 git 仓库 VANexus/go-kernel，需单独 clone 到本仓根旁；
-本仓不随附、外层 `.gitignore` 已忽略）——**MCP 联邦网关**，
+网关源码在 `platform/rak-microservices/services/mcp-federation`（运行 Service 名 `go-kernel:8090`），
+独立部署；本仓不随附源码，契约以 `rak-microservices/docs/protocols/current.md` 为准。
 与 Python 功能包的关系与约定：
 
 - **端口约定**：Python 功能包 :8002（FastMCP + 任务 REST）＝网关后端；
-  Go 网关 :8080＝对客户端唯一入口（`/mcp`、`/api/v1/tasks` 透传、
+  Go 网关 :8090＝对客户端唯一入口（`/mcp`、`/api/v1/tasks` 透传、
   `/api/v1/federation/*` 管理 API、`/metrics`、`/api/health`）。
 - **聚合关系**：网关把本仓库 7 个 `localize_*` 工具以
   `{prefix}__{remote_tool}` 全名代理（`video_localizer__*`），另附内置
@@ -208,11 +208,12 @@ curl http://127.0.0.1:8002/api/v1/manifest          # 技能清单（缺省 15 �
   offline（stale，工具保留）、优雅停机注销；默认关，不影响现有 demo。
 - **开发铁律**：
   - 注册/心跳/注销 payload 与 PG 表结构改动**必须双侧同步**：
-    `src/flowmind/federation/` ↔ `go-kernel/internal/{mqttclient,federation,pgstore}`；  - 工具结果 structuredContent 顶层必须是 object（Python mcp pydantic
+    `src/flowmind/federation/` ↔ `rak-microservices/services/mcp-federation/`；
+  - 工具结果 structuredContent 顶层必须是 object（Python mcp pydantic
     校验约束，裸标量/数组直接 ValidationError）；
-  - go-kernel 侧提交前跑 `go vet ./... && go test ./...`（含
-    `go test -race ./internal/...`），命令详见 `go-kernel/AGENTS.md`；
-  - 契约细节（topic 表、指标清单、K8s 部署）见 `go-kernel/README.md`。
+  - mcp-federation 侧提交前跑 `go vet ./... && go test ./...`（含
+    `go test -race ./...`），命令详见 `rak-microservices/AGENTS.md`；
+  - 契约细节（topic 表、指标清单、部署）见 `rak-microservices/docs/protocols/current.md`。
 
 ## 千万别做（Anti-patterns）
 
