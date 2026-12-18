@@ -13,7 +13,7 @@
 > 取代 2026-09-07 维护冻结裁决与 ECO-ADR-0024 §5。解冻后仍受两条约束：
 > ① 重构期对外契约冻结（消费方 go-kernel / cross-dashboard 零改动）；
 > ② 按 ADR-0029 阶段推进，生产切换单独批准。生态定位见
-> [../rak-docs/ECOSYSTEM.md](../rak-docs/ECOSYSTEM.md)。
+> [../rak-docs/SPEC.md](../rak-docs/SPEC.md)。
 
 > 给**使用 Claude Code（或类似 AI 编程助手）参与本仓库开发**的协作者看。
 > 这份文档假设你熟悉 Claude Code 但不熟悉本项目代码结构。
