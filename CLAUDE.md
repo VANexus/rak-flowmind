@@ -2,7 +2,7 @@
 
 > 🚀 **功能迭代期（2026-09-10，用户裁决解冻）**：本仓库核心是 GPU 视频本地化，
 > 当前围绕本主线快速功能迭代（含 AIGC 增值能力）；破坏性重构与对外契约
-> 变更仍需用户确认。生态定位见 `../rak-docs/ECOSYSTEM.md`。
+> 变更仍需用户确认。生态定位见 https://github.com/VANexus/.rak-docs/blob/main/SPEC.md 。
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -231,7 +231,7 @@ conda run -n flowmind mcp-base-gpu          # 前台起单端口服务
 ## MCP 联邦网关（rak-microservices/services/mcp-federation）
 
 网关位于 `platform/rak-microservices/services/mcp-federation`（运行 Service 名 `go-kernel:8090`），
-是 Go 编写的 **MCP 联邦网关**，独立部署；契约以 `rak-microservices/docs/protocols/current.md` 为准：
+是 Go 编写的 **MCP 联邦网关**，独立部署；契约以 rak-docs `docs/protocols/current.md` 为准（实现状态见 rak-microservices `docs/protocols/current.md`）：
 
 - **端口约定**：Python 功能包 :8002 = 网关后端；Go 网关 :8090 = 对外唯一
   入口（`/mcp`、`/api/v1/tasks` 透传、`/api/v1/federation/*`、`/metrics`、
@@ -246,4 +246,4 @@ conda run -n flowmind mcp-base-gpu          # 前台起单端口服务
 - **铁律**：注册/心跳/注销 payload 与 PG 表结构改动必须双侧同步
   （`src/flowmind/federation/` ↔ `rak-microservices/services/mcp-federation/`）；
   工具结果 structuredContent 顶层必须是 object（Python mcp pydantic 约束）。
-  完整契约与部署见 `rak-microservices/docs/protocols/current.md`。
+  完整契约与部署见 rak-docs `docs/protocols/current.md`。

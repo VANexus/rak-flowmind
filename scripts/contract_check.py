@@ -8,14 +8,14 @@
 用法（须在 flowmind 环境里跑，包按 PYTHONPATH 引入）：
 
     PYTHONPATH=$PWD/src conda run -n flowmind python scripts/contract_check.py
-        # 从代码提取快照 → 与 docs/contracts/contracts.snapshot.json 比对；不一致退 1
+        # 从代码提取快照 → 与 rak-docs/contracts/schemas/flowmind/contracts.snapshot.json 比对；不一致退 1
     PYTHONPATH=$PWD/src conda run -n flowmind python scripts/contract_check.py --write
         # 重新生成快照（仅在**确认契约有意变更**后使用，并与消费方双侧同步）
     PYTHONPATH=$PWD/src conda run -n flowmind python scripts/contract_check.py --json
         # 只打印当前快照 JSON（供 diff / P1-P4 阶段比对）
 
 设计要点：快照**只从代码提取**，每条 record 带 ``locator``（``文件#符号``），
-因此差异天然可定位到「哪个文件的哪个字段」。人读说明见 docs/contracts/contracts.md。
+因此差异天然可定位到「哪个文件的哪个字段」。人读说明见 rak-docs docs/protocols/flowmind.md。
 
 shortcut: DDL 列集 / 路由状态码用源码正则提取（不连 PG、不起 HTTP 服务），
 升级触发=需要校验「线上已建表的真实列集」，那时应改为查 information_schema 对账。
@@ -26,13 +26,31 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "src"
-SNAPSHOT_PATH = REPO / "docs" / "contracts" / "contracts.snapshot.json"
+
+
+def _find_rak_docs() -> Path:
+    rel = Path("contracts/schemas/flowmind/contracts.snapshot.json")
+    candidates = [
+        os.environ.get("RAK_DOCS_DIR"),
+        REPO.parent / "rak-docs",
+        Path.home() / "rak-docs",
+    ]
+    for cand in candidates:
+        if cand and (Path(cand) / rel).is_file():
+            return Path(cand)
+    raise SystemExit(
+        "找不到 rak-docs 快照：请设置 RAK_DOCS_DIR，或将 rak-docs clone 到 ../rak-docs / ~/rak-docs"
+    )
+
+
+SNAPSHOT_PATH = _find_rak_docs() / "contracts/schemas/flowmind/contracts.snapshot.json"
 
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))

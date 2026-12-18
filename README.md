@@ -330,7 +330,7 @@ flowmind 主体无单测（用户决策：验证靠真实运行）。**修正（
 
 - **技能 / 服务验证** = `examples/*_demo.py` 冒烟（**23 个**）：用 P0 建的可重复入口跑，
   含 offline / needs-ffmpeg 分类与 known-fail 机制；
-- **契约比对** = `scripts/contract_check.py`（对 `docs/contracts/contracts.snapshot.json`）。
+- **契约比对** = `scripts/contract_check.py`（对 rak-docs `contracts/schemas/flowmind/contracts.snapshot.json`，按 `RAK_DOCS_DIR` → `../rak-docs` → `~/rak-docs` 查找）。
 
 ```bash
 conda run -n flowmind ruff check src                                        # lint（唯一质量门）

@@ -1,5 +1,13 @@
 # AGENTS.md —— Claude Code / AI Agent 开发指南
 
+## 生态规范对齐（必须）
+
+- 唯一真源：https://github.com/VANexus/.rak-docs （本机 `RAK_DOCS_DIR`，默认同级 `../rak-docs` 或 `~/rak-docs`）
+- 动手前必读：`SPEC.md` 相关章节、`docs/protocols/flowmind.md`、`docs/protocols/current.md`、`docs/identity/API.md`；本仓不保存规范/契约副本。
+- 改跨仓协议或 flowmind 对外契约：**先改 rak-docs 并提 PR**，再改本仓代码；对外契约冻结，变更须双侧同步。
+- flowmind 契约快照真源：rak-docs `contracts/schemas/flowmind/contracts.snapshot.json`；契约变更后运行 `python scripts/contract_check.py`（读取 `RAK_DOCS_DIR` / 同级 `../rak-docs` / `~/rak-docs` 的快照比对，不读本仓副本）。
+- 发版：按 rak-docs `SPEC.md` S12.2（main 通过 verify → SemVer tag `vX.Y.Z` → `release.yml` 调 rak-gitops `release-image.yml` → Flux Image Automation；禁直推 main/镜像、禁 `kubectl set image`；对外契约冻结，变更须双侧同步）。
+
 ## 沟通与简化纪律（默认）
 
 - **caveman**：默认压缩输出，去掉填充词、客套与重复解释；技术术语、代码、命令、错误原文保持不变。安全警告、不可逆操作确认、多步骤顺序或用户要求澄清时切换清晰模式，完成后恢复。
@@ -13,7 +21,7 @@
 > 取代 2026-09-07 维护冻结裁决与 ECO-ADR-0024 §5。解冻后仍受两条约束：
 > ① 重构期对外契约冻结（消费方 go-kernel / cross-dashboard 零改动）；
 > ② 按 ADR-0029 阶段推进，生产切换单独批准。生态定位见
-> [../rak-docs/SPEC.md](../rak-docs/SPEC.md)。
+> https://github.com/VANexus/.rak-docs/blob/main/SPEC.md 。
 
 > 给**使用 Claude Code（或类似 AI 编程助手）参与本仓库开发**的协作者看。
 > 这份文档假设你熟悉 Claude Code 但不熟悉本项目代码结构。
@@ -190,7 +198,7 @@ curl http://127.0.0.1:8002/api/v1/manifest          # 技能清单（缺省 15 �
 ## MCP 联邦网关（rak-microservices/services/mcp-federation）
 
 网关源码在 `platform/rak-microservices/services/mcp-federation`（运行 Service 名 `go-kernel:8090`），
-独立部署；本仓不随附源码，契约以 `rak-microservices/docs/protocols/current.md` 为准。
+独立部署；本仓不随附源码，契约以 rak-docs `docs/protocols/current.md` 为准（实现状态见 rak-microservices `docs/protocols/current.md`）。
 与 Python 功能包的关系与约定：
 
 - **端口约定**：Python 功能包 :8002（FastMCP + 任务 REST）＝网关后端；
@@ -213,7 +221,7 @@ curl http://127.0.0.1:8002/api/v1/manifest          # 技能清单（缺省 15 �
     校验约束，裸标量/数组直接 ValidationError）；
   - mcp-federation 侧提交前跑 `go vet ./... && go test ./...`（含
     `go test -race ./...`），命令详见 `rak-microservices/AGENTS.md`；
-  - 契约细节（topic 表、指标清单、部署）见 `rak-microservices/docs/protocols/current.md`。
+  - 契约细节（topic 表、指标清单、部署）见 rak-docs `docs/protocols/current.md`。
 
 ## 千万别做（Anti-patterns）
 
