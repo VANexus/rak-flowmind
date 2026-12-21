@@ -227,9 +227,9 @@ def _caller_from_payload(payload: dict[str, Any], *, now: float | None = None) -
     if tid is not None and not isinstance(tid, str):
         raise TokenError("malformed", "token 的 tid 必须是字符串")
     sub = payload.get("sub")
-    if sub is not None and not isinstance(sub, str):
-        raise TokenError("malformed", "token 的 sub 必须是字符串")
-    return Caller(tenant_id=tid or "", principal=sub or "")
+    if not isinstance(sub, str) or not sub.strip():
+        raise TokenError("malformed", "token 缺少合法的 sub")
+    return Caller(tenant_id=tid or "", principal=sub.strip())
 
 
 def _pad(b64: str) -> bytes:

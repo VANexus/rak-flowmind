@@ -1,0 +1,31 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: rak-ci
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Contract check & security tests
+        run: |
+          set -euo pipefail
+          python3 scripts/contract_check.py
+          if command -v ruff >/dev/null 2>&1; then
+            ruff check src/flowmind/server_http.py src/flowmind/auth.py tests/test_security_wave1.py
+          fi
+          if python3 -m pytest --version >/dev/null 2>&1; then
+            python3 -m pytest tests/test_security_wave1.py
+          fi

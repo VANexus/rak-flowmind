@@ -319,17 +319,31 @@ def probe_public_read(url: str, timeout_s: float = 8.0) -> tuple[bool, str]:
     ⚠️ 这是**后端此刻**的可读性，不等于厂商网络一定可达（DNS / 出口策略可不同）；
     故只作为「不浪费请求」的前置闸，单镜失败仍按 `skipped` 如实记录。
     """
-    ok, host = public_url_host(url)
-    if not ok:
-        return False, f"主机 {host or '(空)'} 不是公网地址"
+    from urllib.parse import urljoin
+
+    current = url
+    resp = None
     try:
-        resp = requests.get(
-            url,
-            headers={"Range": "bytes=0-0"},
-            stream=True,
-            timeout=timeout_s,
-            allow_redirects=True,
-        )
+        for _ in range(4):
+            ok, host = public_url_host(current)
+            if not ok:
+                return False, f"主机 {host or '(空)'} 不是公网地址"
+            resp = requests.get(
+                current,
+                headers={"Range": "bytes=0-0"},
+                stream=True,
+                timeout=timeout_s,
+                allow_redirects=False,
+            )
+            if resp.is_redirect and resp.headers.get("Location"):
+                next_url = urljoin(current, resp.headers["Location"])
+                resp.close()
+                resp = None
+                current = next_url
+                continue
+            break
+        else:
+            return False, "预检重定向次数过多"
     except requests.exceptions.Timeout:
         return False, "预检请求超时（后端到公网端点不可达）"
     except requests.exceptions.RequestException as exc:
@@ -401,25 +415,58 @@ def exists(key: str) -> bool:
         return False
 
 
-def fetch_to_file(url: str, dest_path: str, timeout_s: float | None = None) -> str:
+def fetch_to_file(
+    url: str,
+    dest_path: str,
+    timeout_s: float | None = None,
+    max_bytes: int = 2 * 1024 * 1024 * 1024,
+) -> str:
     """把 URL 内容流式落本地文件（MediaKit 成片转存第一步）。
 
     ``timeout_s`` 缺省 = ``DspConfig.storage_timeout_s`` 放大 20 倍（视频体积大）。
     """
+    from urllib.parse import urljoin
+
     cfg = load_config().dsp
     timeout = timeout_s or max(cfg.storage_timeout_s * 20, 300.0)
     dest = Path(dest_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     # **错误信息只带主机，不带 URL**：这条函数也会下载**公网预签名地址**（图生视频输入图），
     # URL 查询串里有临时凭证——不能随 warning / step note 落库或打印（ADR-123 ⑦）。
-    host = urlsplit(url).hostname or "(未知主机)"
+    current = url
+    host = urlsplit(current).hostname or "(未知主机)"
     try:
-        with requests.get(url, stream=True, timeout=timeout) as resp:
+        resp = None
+        for _ in range(4):
+            ok, h = public_url_host(current)
+            host = h or "(未知主机)"
+            if not ok:
+                raise DspStorageError(f"拒绝访问非公网地址（主机 {host}）", category="environment")
+            resp = requests.get(current, stream=True, timeout=timeout, allow_redirects=False)
+            if resp.is_redirect and resp.headers.get("Location"):
+                next_url = urljoin(current, resp.headers["Location"])
+                resp.close()
+                resp = None
+                current = next_url
+                continue
+            break
+        else:
+            raise DspStorageError(f"下载重定向次数过多（主机 {host}）", category="environment")
+        try:
             resp.raise_for_status()
+            written = 0
             with dest.open("wb") as fh:
                 for chunk in resp.iter_content(chunk_size=1 << 20):
-                    if chunk:
-                        fh.write(chunk)
+                    if not chunk:
+                        continue
+                    written += len(chunk)
+                    if written > max_bytes:
+                        raise DspStorageError(f"下载文件超过大小上限（主机 {host}）", category="environment")
+                    fh.write(chunk)
+        finally:
+            resp.close()
+    except DspStorageError:
+        raise
     except requests.exceptions.Timeout as exc:
         raise DspStorageError(f"下载超时（主机 {host}）", category="environment") from exc
     except requests.exceptions.RequestException as exc:
