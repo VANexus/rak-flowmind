@@ -1232,16 +1232,69 @@ def _write_ass(segments: list[dict], workdir: Path, cfg,
     return str(path)
 
 
-def _ensure_local(src: str, workdir: Path) -> str:
-    """URL 输入时下载到本地（后续 ffmpeg/OCR 需要）；已本地则原样返回。"""
+def _validate_public_http_url(url: str) -> str:
+    """Reject non-http(s) schemes and private/loopback/link-local/reserved IPs."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("仅允许 http/https 公网地址")
+    try:
+        infos = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise ValueError(f"无法解析主机: {parsed.hostname}") from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+            raise ValueError(f"禁止访问非公网地址: {parsed.hostname}")
+    return url
+
+
+def _ensure_local(src: str, workdir: Path, max_bytes: int = 2 * 1024 * 1024 * 1024) -> str:
+    """URL 输入时校验公网地址并流式下载到本地；本地输入仅限 workdir 或显式白名单目录。"""
+    import os
+    from urllib.parse import urljoin
+
     if not src.startswith(("http://", "https://")):
-        return src
+        resolved = Path(src).expanduser().resolve()
+        allowed_roots = [workdir.resolve()]
+        extra = os.environ.get("FLOWMIND_MEDIA_ALLOW_DIRS", "")
+        for part in extra.split(os.pathsep):
+            if part.strip():
+                allowed_roots.append(Path(part.strip()).expanduser().resolve())
+        if not any(resolved == root or root in resolved.parents for root in allowed_roots):
+            raise ValueError(f"禁止读取工作目录外本地文件: {src}")
+        return str(resolved)
+
+    current = src
+    for _ in range(4):
+        _validate_public_http_url(current)
+        resp = requests.get(current, stream=True, timeout=120.0, allow_redirects=False)
+        if resp.is_redirect and resp.headers.get("Location"):
+            next_url = urljoin(current, resp.headers["Location"])
+            resp.close()
+            current = next_url
+            continue
+        break
+    else:
+        raise ValueError("重定向次数过多")
+
     local = workdir / "src.mp4"
-    resp = requests.get(src, stream=True, timeout=120.0)
-    resp.raise_for_status()
-    with open(local, "wb") as f:
-        for chunk in resp.iter_content(chunk_size=1 << 20):
-            f.write(chunk)
+    try:
+        resp.raise_for_status()
+        written = 0
+        with open(local, "wb") as f:
+            for chunk in resp.iter_content(chunk_size=1 << 20):
+                if not chunk:
+                    continue
+                written += len(chunk)
+                if written > max_bytes:
+                    raise ValueError("下载文件超过大小上限")
+                f.write(chunk)
+    finally:
+        resp.close()
     return str(local)
 
 

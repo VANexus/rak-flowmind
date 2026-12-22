@@ -39,7 +39,7 @@ import anyio
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 
-from flowmind.auth import TokenError, use_caller, verify_token
+from flowmind.auth import TokenError, auth_enforced, use_caller, verify_token
 from flowmind.config import get_config
 from flowmind.server import mcp
 from flowmind.server_rest import register_rest_routes
@@ -84,7 +84,7 @@ class RakAuthMiddleware:
             return
 
         cfg = get_config().auth
-        if not cfg.secret or _auth_exempt(scope.get("path", ""), cfg.exempt_prefixes):
+        if not auth_enforced() or _auth_exempt(scope.get("path", ""), cfg.exempt_prefixes):
             await self.app(scope, receive, send)
             return
 
